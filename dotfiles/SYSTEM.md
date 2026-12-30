@@ -86,7 +86,7 @@ Fallbacks:
 Post-rebuild: home.activation runs auto-refresh (Hyprland config reload can reset refresh rate)
 ```
 
-- **AC detection MUST use battery EC status** (`Charging`/`Full`) as a fallback — `ADP0 online` is stuck at 0 on this ASUS (ACPI AC driver always reports offline even when charging), and the kernel emits no uevent for the Discharging→Charging transition.
+- **AC detection rule: plugged in UNLESS the battery is `Discharging`** — a battery only reports `Discharging` while actually powering the laptop; `Charging`, `Full` and `Not charging` (the EC state at the 80% charge cap) all mean AC is connected. `ADP0 online` is stuck at 0 on this ASUS (ACPI AC driver always reports offline even when charging), and the kernel emits no uevent for the Discharging→Charging transition — so the battery status is the only reliable signal.
 - **AC profile**: PL1=45W, PL2=115W, governor=`performance`, EPP=`balance_performance`, platform_profile=`balanced`.
 - **Battery profile**: PL1=20W, PL2=35W, governor=`powersave`, EPP=`power`, platform_profile=`quiet`.
 - **asusd**: `platform_profile_on_ac = Balanced` (NOT Performance — Performance triggers the firmware PL1=200W MSR write). asusd handles charge cap + fan curves.

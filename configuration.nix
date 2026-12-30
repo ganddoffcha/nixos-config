@@ -11,6 +11,10 @@ let
   #      reports offline, even when charging).
   #   2. The kernel emits NO uevent for the Discharging→Charging transition,
   #      so AC plug-in is invisible to udev.
+  # Battery status semantics: a battery is only "Discharging" while it is
+  # actually powering the laptop. "Charging", "Full" and "Not charging"
+  # (the EC state at the 80% charge cap) all mean AC is connected — so the
+  # rule is "plugged in UNLESS the battery is Discharging".
   # The systemd timer below polls every 30s as a fallback (stamp-guarded,
   # writes only on state change).
   thermal-hotplug = pkgs.writeShellScript "thermal-hotplug" ''
@@ -25,7 +29,9 @@ let
         on_ac=1
       elif [ "$t" = "Battery" ]; then
         st="$(cat "$psu/status" 2>/dev/null || true)"
-        [ "$st" = "Charging" ] || [ "$st" = "Full" ] && on_ac=1
+        # Only "Discharging" means on battery; Charging/Full/"Not charging"
+        # (80% charge cap) all mean AC is connected.
+        [ "$st" != "Discharging" ] && on_ac=1
       fi
     done
 
@@ -575,7 +581,9 @@ in
           on_ac=1
         elif [ "$t" = "Battery" ]; then
           st="$(cat "$psu/status" 2>/dev/null || true)"
-          [ "$st" = "Charging" ] || [ "$st" = "Full" ] && on_ac=1
+          # Only "Discharging" means on battery; Charging/Full/"Not charging"
+          # (80% charge cap) all mean AC is connected.
+          [ "$st" != "Discharging" ] && on_ac=1
         fi
       done
 
@@ -628,7 +636,9 @@ in
           on_ac=1
         elif [ "$t" = "Battery" ]; then
           st="$(cat "$psu/status" 2>/dev/null || true)"
-          [ "$st" = "Charging" ] || [ "$st" = "Full" ] && on_ac=1
+          # Only "Discharging" means on battery; Charging/Full/"Not charging"
+          # (80% charge cap) all mean AC is connected.
+          [ "$st" != "Discharging" ] && on_ac=1
         fi
       done
 
@@ -676,7 +686,9 @@ in
           on_ac=1
         elif [ "$t" = "Battery" ]; then
           st="$(cat "$psu/status" 2>/dev/null || true)"
-          [ "$st" = "Charging" ] || [ "$st" = "Full" ] && on_ac=1
+          # Only "Discharging" means on battery; Charging/Full/"Not charging"
+          # (80% charge cap) all mean AC is connected.
+          [ "$st" != "Discharging" ] && on_ac=1
         fi
       done
 

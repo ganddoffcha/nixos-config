@@ -15,21 +15,22 @@ STAMP_FILE="/tmp/auto-refresh-last-state"
 
 ac_online() {
     # Check any Mains-type power supply (ADP0, AC, etc.)
-    # More reliable than BAT0/status which reports "Not charging" when
-    # the battery is at its charge threshold (e.g. ASUS battery health 80% cap).
     for psu in /sys/class/power_supply/*/; do
         if [ "$(cat "$psu/type" 2>/dev/null)" = "Mains" ] && \
            [ "$(cat "$psu/online" 2>/dev/null)" = "1" ]; then
             return 0
         fi
     done
-    # Fallback: battery EC status. ADP0's online flag can be stuck at 0 on
-    # this ASUS (hibernate/resume EC quirk) while the battery EC reports
-    # "Charging" — trust the EC over the ACPI online flag.
+    # Fallback: battery EC status. ADP0's online flag is stuck at 0 on this
+    # ASUS (hibernate/resume EC quirk), so trust the EC over the ACPI flag.
+    # A battery is only "Discharging" when it is actually powering the laptop.
+    # "Charging", "Full" and "Not charging" (the EC state at the 80% charge
+    # cap) all mean AC is connected → performance mode stays on when plugged
+    # in even after the battery hits its 80% charge threshold.
     for bat in /sys/class/power_supply/*/; do
         if [ "$(cat "$bat/type" 2>/dev/null)" = "Battery" ]; then
             st="$(cat "$bat/status" 2>/dev/null)"
-            [ "$st" = "Charging" ] || [ "$st" = "Full" ] && return 0
+            [ "$st" != "Discharging" ] && return 0
         fi
     done
     return 1
