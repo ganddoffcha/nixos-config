@@ -1,26 +1,34 @@
 #!/bin/sh
+# Toggle the internal touchpad on/off (XF86TouchpadToggle key).
+# Uses `hyprctl eval` with the Lua `hl.device` API — `hyprctl keyword` is
+# rejected under the Hyprland 0.56+ Lua config manager.
+set -eu
 
-# Target touchpad device name from 'hyprctl devices'
 DEVICE="asuf1205:00-2808:0106-touchpad"
-
 STATUS_FILE="/tmp/touchpad_status"
 
+set_device() {
+    hyprctl eval "hl.device({ name = '$DEVICE', enabled = $1 })" >/dev/null 2>&1
+}
+
+notify() {
+    command -v notify-send >/dev/null 2>&1 && notify-send -u low "Touchpad" "$1" || true
+}
+
 if [ ! -f "$STATUS_FILE" ]; then
-    # Touchpad is enabled by default on boot, so first toggle disables it
-    hyprctl keyword "device[$DEVICE]:enabled" false
+    # Touchpad starts enabled; the first toggle disables it.
+    set_device false
     echo "disabled" > "$STATUS_FILE"
-    notify-send -u low "Touchpad" "Disabled"
+    notify "Disabled"
     exit 0
 fi
 
-CURRENT_STATUS=$(cat "$STATUS_FILE")
-
-if [ "$CURRENT_STATUS" = "enabled" ]; then
-    hyprctl keyword "device[$DEVICE]:enabled" false
+if [ "$(cat "$STATUS_FILE")" = "enabled" ]; then
+    set_device false
     echo "disabled" > "$STATUS_FILE"
-    notify-send -u low "Touchpad" "Disabled"
+    notify "Disabled"
 else
-    hyprctl keyword "device[$DEVICE]:enabled" true
+    set_device true
     echo "enabled" > "$STATUS_FILE"
-    notify-send -u low "Touchpad" "Enabled"
+    notify "Enabled"
 fi

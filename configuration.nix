@@ -84,6 +84,16 @@ let
     touch /tmp/power-supply-event
     chown gc:users /tmp/power-supply-event
   '';
+
+  # Mouse hotplug — touch a flag file watched by the user systemd path unit
+  # (auto-touchpad-instant) so the touchpad is disabled/enabled when an
+  # external mouse is plugged/unplugged. udev only signals the change; the
+  # user script does the actual detection + Hyprland device toggle.
+  touchpad-mouse-hotplug = pkgs.writeShellScript "touchpad-mouse-hotplug" ''
+    set -eu
+    touch /tmp/mouse-event
+    chown gc:users /tmp/mouse-event
+  '';
 in
 {
   imports = [
@@ -407,6 +417,12 @@ in
     # (ADP0 online is stuck at 0 on this ASUS).
     SUBSYSTEM=="power_supply", ATTR{status}=="?*", RUN+="${thermal-hotplug}"
     SUBSYSTEM=="power_supply", ATTR{online}=="?*", RUN+="${thermal-hotplug}"
+
+    # Mouse (external input device) plug/unplug → flag file → user path unit
+    # re-evaluates touchpad auto-disable. Broad input add/remove so both USB
+    # and Bluetooth mice trigger; the user script does precise detection.
+    SUBSYSTEM=="input", ACTION=="add", RUN+="${touchpad-mouse-hotplug}"
+    SUBSYSTEM=="input", ACTION=="remove", RUN+="${touchpad-mouse-hotplug}"
   '';
 
   # Poller fallback — the kernel emits no uevent for Discharging→Charging,

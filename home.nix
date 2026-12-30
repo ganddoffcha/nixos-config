@@ -574,7 +574,14 @@ in
   home.file."scripts/opout".source = ./dotfiles/scripts/opout;
   home.file."scripts/sp".source = ./dotfiles/scripts/sp;
   home.file."scripts/texnow".source = ./dotfiles/scripts/texnow;
-  home.file."scripts/toggle_touchpad".source = ./dotfiles/scripts/toggle_touchpad;
+  home.file."scripts/toggle_touchpad" = {
+    source = ./dotfiles/scripts/toggle_touchpad;
+    executable = true;
+  };
+  home.file."scripts/auto-touchpad" = {
+    source = ./dotfiles/scripts/auto-touchpad;
+    executable = true;
+  };
   home.file."scripts/yazi_picker".source = ./dotfiles/scripts/yazi_picker;
   home.file."scripts/bemenu-run" = {
     source = ./dotfiles/scripts/bemenu-run;
@@ -711,6 +718,49 @@ in
     };
   };
 
+  # ── Touchpad auto-disable on external mouse ──────────────────────────
+  # udev (system) touches /tmp/mouse-event on input add/remove → this path
+  # unit triggers the oneshot, which queries udev for an external mouse and
+  # toggles the touchpad via the Hyprland Lua API. A timer provides the
+  # initial run at login plus a fallback poll.
+  systemd.user.services.auto-touchpad = {
+    Unit = {
+      Description = "Auto-disable touchpad while an external mouse is plugged in";
+      After = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "oneshot";
+      ExecStart = "%h/scripts/auto-touchpad";
+    };
+  };
+
+  systemd.user.timers.auto-touchpad = {
+    Unit = {
+      Description = "Touchpad auto-disable poller (fallback)";
+    };
+    Timer = {
+      OnActiveSec = "2s";
+      OnUnitActiveSec = "60s";  # udev triggers instant; timer is fallback
+    };
+    Install = {
+      WantedBy = [ "timers.target" ];
+    };
+  };
+
+  systemd.user.paths.auto-touchpad-instant = {
+    Unit = {
+      Description = "Watch for mouse plug/unplug (udev flag)";
+    };
+    Path = {
+      PathChanged = "/tmp/mouse-event";
+      Unit = "auto-touchpad.service";
+    };
+    Install = {
+      WantedBy = [ "paths.target" ];
+    };
+  };
+
   # ═══════════════════════════════════════════════════════════════════════
   # IDLE MANAGEMENT — screen dim, lock, suspend on inactivity
   # ═══════════════════════════════════════════════════════════════════════
@@ -836,6 +886,11 @@ in
     autoRefresh = ''
       if [ -x "$HOME/scripts/auto-refresh" ]; then
         "$HOME/scripts/auto-refresh" || true
+      fi
+    '';
+    autoTouchpad = ''
+      if [ -x "$HOME/scripts/auto-touchpad" ]; then
+        "$HOME/scripts/auto-touchpad" || true
       fi
     '';
     bootstrapHypridle = ''

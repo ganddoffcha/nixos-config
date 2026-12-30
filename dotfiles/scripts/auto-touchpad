@@ -1,0 +1,53 @@
+#!/bin/sh
+# Auto-disable the internal touchpad while an external mouse is plugged in,
+# and re-enable it when the mouse is unplugged.
+#
+# Triggered by: udev (input add/remove) → /tmp/mouse-event → systemd user
+# path unit, plus a systemd user timer fallback (initial run + poll).
+set -eu
+
+DEVICE="asuf1205:00-2808:0106-touchpad"
+STAMP_FILE="/tmp/touchpad-auto-state"
+
+has_prop() {
+    # $1 = udevadm property dump, $2 = KEY=VALUE line to match exactly
+    printf '%s\n' "$1" | grep -qx "$2"
+}
+
+# A real external mouse is a USB/Bluetooth input device that reports
+# ID_INPUT_MOUSE=1 but NOT ID_INPUT_KEYBOARD (excludes the ASUS N-Key
+# keyboard, which also exposes a mouse interface) and NOT ID_INPUT_TOUCHPAD
+# (excludes the internal touchpad, whose mouse node is on the i2c bus).
+external_mouse_present() {
+    for ev in /dev/input/event*; do
+        [ -e "$ev" ] || continue
+        info="$(udevadm info --query=property --name="$ev" 2>/dev/null)" || continue
+        if has_prop "$info" "ID_INPUT_MOUSE=1" && \
+           ! has_prop "$info" "ID_INPUT_KEYBOARD=1" && \
+           ! has_prop "$info" "ID_INPUT_TOUCHPAD=1" && \
+           { has_prop "$info" "ID_BUS=usb" || has_prop "$info" "ID_BUS=bluetooth"; }; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+set_device() {
+    hyprctl eval "hl.device({ name = '$DEVICE', enabled = $1 })" >/dev/null 2>&1
+}
+
+if external_mouse_present; then
+    desired="disabled"
+    enabled="false"
+else
+    desired="enabled"
+    enabled="true"
+fi
+
+# Idempotency guard — only touch Hyprland on state changes.
+if [ "$(cat "$STAMP_FILE" 2>/dev/null || true)" = "$desired" ]; then
+    exit 0
+fi
+
+set_device "$enabled"
+echo "$desired" > "$STAMP_FILE"
